@@ -1,0 +1,26 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'com.example'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(20)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+javafx {
+    version = '20.0.2'
+    modules = ['javafx.controls']
+}
+
+application {
+    mainClass = 'com.example.marubatsu.App'
+}

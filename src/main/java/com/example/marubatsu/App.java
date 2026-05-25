@@ -40,6 +40,9 @@ public class App extends Application {
     /** CPU 難易度（EASY / HARD）を選ぶドロップダウン。 */
     private final ComboBox<Cpu.Difficulty> difficultyBox = new ComboBox<>();
 
+    /** ゲームモード（CLASSIC / SLIDING）を選ぶドロップダウン。 */
+    private final ComboBox<Game.Mode> modeBox = new ComboBox<>();
+
     /** 人間プレイヤーに割り当てるマーク。 */
     private static final Game.Mark HUMAN = Game.Mark.MARU;
 
@@ -74,10 +77,20 @@ public class App extends Application {
         difficultyBox.getItems().addAll(Cpu.Difficulty.EASY, Cpu.Difficulty.HARD);
         difficultyBox.setValue(Cpu.Difficulty.HARD);
 
+        modeBox.getItems().addAll(Game.Mode.CLASSIC, Game.Mode.SLIDING);
+        modeBox.setValue(Game.Mode.CLASSIC);
+        modeBox.setOnAction(e -> {
+            game.setMode(modeBox.getValue());
+            resetGame();
+        });
+
         Button newGame = new Button("New Game");
         newGame.setOnAction(e -> resetGame());
 
-        HBox top = new HBox(12, new Label("CPU:"), difficultyBox, newGame);
+        HBox top = new HBox(12,
+                new Label("Mode:"), modeBox,
+                new Label("CPU:"), difficultyBox,
+                newGame);
         top.setAlignment(Pos.CENTER);
         top.setPadding(new Insets(12));
 
@@ -132,7 +145,6 @@ public class App extends Application {
      */
     private void resetGame() {
         game.reset();
-        for (Button b : cellButtons) b.setStyle("");
         render();
         setBoardEnabled(true);
     }
@@ -140,11 +152,30 @@ public class App extends Application {
     /**
      * 現在のゲーム状態を UI に反映する。
      * <p>
-     * 各セルボタンのテキストと活性状態を更新し、勝者が決まっていれば
-     * その 3 マスを黄色背景でハイライトする。最後にステータスラベルを更新。
+     * 各セルについて以下を 1 回の {@code setStyle} で適用する:
      * </p>
+     * <ul>
+     *   <li>テキスト色 … 〇 = {@code #FF0000}、× = {@code #0000FF}</li>
+     *   <li>背景色（優先順位: 勝ち筋 &gt; 消滅予告 &gt; なし）
+     *     <ul>
+     *       <li>勝ち筋の 3 マス … {@code #ffe680}（薄い金色）</li>
+     *       <li>SLIDING モードで次に消えるマス … 半透明の {@code #FFFF00}</li>
+     *     </ul>
+     *   </li>
+     *   <li>不透明度 … マーク有りのセルは {@code 1.0} を明示し、
+     *       disabled 状態でのデフォルトの薄表示を打ち消す</li>
+     * </ul>
+     * 最後にステータスラベルを更新する。
      */
     private void render() {
+        int[] winLine = game.winningLine();
+        int vMaru = -1;
+        int vBatsu = -1;
+        if (game.mode() == Game.Mode.SLIDING && game.result() == Game.Result.ONGOING) {
+            vMaru = game.nextToVanish(Game.Mark.MARU);
+            vBatsu = game.nextToVanish(Game.Mark.BATSU);
+        }
+
         for (int i = 0; i < 9; i++) {
             Game.Mark m = game.cell(i);
             cellButtons[i].setText(switch (m) {
@@ -153,12 +184,26 @@ public class App extends Application {
                 case EMPTY -> "";
             });
             cellButtons[i].setDisable(m != Game.Mark.EMPTY);
-        }
-        int[] line = game.winningLine();
-        if (line != null) {
-            for (int i : line) {
-                cellButtons[i].setStyle("-fx-background-color: #ffe680;");
+
+            StringBuilder style = new StringBuilder();
+            if (m == Game.Mark.MARU) {
+                style.append("-fx-text-fill: #FF0000; -fx-opacity: 1.0;");
+            } else if (m == Game.Mark.BATSU) {
+                style.append("-fx-text-fill: #0000FF; -fx-opacity: 1.0;");
             }
+
+            boolean isWin = false;
+            if (winLine != null) {
+                for (int idx : winLine) {
+                    if (idx == i) { isWin = true; break; }
+                }
+            }
+            if (isWin) {
+                style.append("-fx-background-color: #ffe680;");
+            } else if (i == vMaru || i == vBatsu) {
+                style.append("-fx-background-color: rgba(255,255,0,0.4);");
+            }
+            cellButtons[i].setStyle(style.toString());
         }
         statusLabel.setText(statusText());
     }
